@@ -12,8 +12,12 @@ class CacheSettings(BaseSettings):
         default='default', 
         description='Name of the Cachetronaut profile to use.'
     )
+    owner_only: bool = Field(
+        default=False,
+        description='Create the database and its directory readable by the owner only.'
+    )
     model_config: SettingsConfigDict = SettingsConfigDict(
         env_prefix='CACHE_', 
-        env_file='.env', 
+        env_file=None, 
         case_sensitive=False
     )

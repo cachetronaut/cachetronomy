@@ -1,4 +1,6 @@
+import os
 import sqlite3
+import stat
 import json
 import threading
 
@@ -38,8 +40,12 @@ class SQLiteStore:
             self, 
             db_path: str, 
             loop: asyncio.AbstractEventLoop | None = None,
+            *,
+            owner_only: bool = False,
     ):
         self.db_path = db_path
+        if owner_only:
+            _restrict_to_owner(db_path)
         self._conn = sqlite3.connect(
         self.db_path,
         check_same_thread=False,
@@ -772,3 +778,42 @@ class SQLiteStore:
                 return [custom_query.schema_type(**_clean_tags(row)) for row in rows]
             return [_clean_tags(row) for row in rows]
         return cursor.rowcount
+
+
+OWNER_ONLY_MODE = 0o600
+_SIDECAR_SUFFIXES = ('-wal', '-shm', '-journal')
+
+
+def _restrict_to_owner(db_path: str) -> None:
+    if db_path == ':memory:' or db_path.startswith('file:'):
+        return
+    if os.name != 'posix':
+        raise NotImplementedError('owner_only needs POSIX file modes')
+    _create_private(db_path)
+    for suffix in _SIDECAR_SUFFIXES:
+        sidecar = db_path + suffix
+        if os.path.lexists(sidecar):
+            _narrow_existing(sidecar)
+
+
+def _create_private(path: str) -> None:
+    try:
+        descriptor = os.open(
+            path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, OWNER_ONLY_MODE
+        )
+    except FileExistsError:
+        _narrow_existing(path)
+        return
+    try:
+        os.fchmod(descriptor, OWNER_ONLY_MODE)
+    finally:
+        os.close(descriptor)
+
+
+def _narrow_existing(path: str) -> None:
+    mode = os.lstat(path).st_mode
+    if stat.S_ISLNK(mode):
+        raise PermissionError(f'owner_only refuses symlinked database file: {path}')
+    if not stat.S_ISREG(mode):
+        raise IsADirectoryError(f'owner_only needs a regular database file: {path}')
+    os.chmod(path, OWNER_ONLY_MODE)

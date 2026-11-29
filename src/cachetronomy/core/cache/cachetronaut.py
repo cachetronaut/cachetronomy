@@ -55,11 +55,14 @@ class Cachetronaut():
         profile: Profile | str | None = None,
         max_items_in_memory: int | None = None,
         loop: asyncio.AbstractEventLoop | None = None,
+        env_file: str | os.PathLike[str] | None = None,
+        owner_only: bool | None = None,
     ):
         self._loop = loop if isinstance(
                             loop, asyncio.AbstractEventLoop
                         ) else get_preferred_loop()
-        settings = CacheSettings()
+        settings = CacheSettings(_env_file=None if env_file is None else Path(env_file))
+        self.owner_only = settings.owner_only if owner_only is None else owner_only
         if db_path is not None:
             candidate = Path(db_path)
         elif settings.db_path:
@@ -67,9 +70,11 @@ class Cachetronaut():
         else:
             candidate = self._find_project_root() / 'cachetronomy.db'
         final = candidate.expanduser().resolve()
-        final.parent.mkdir(parents=True, exist_ok=True)
+        final.parent.mkdir(
+            mode=0o700 if self.owner_only else 0o777, parents=True, exist_ok=True
+        )
         self.db_path = str(final)
-        self.store = SQLiteStore(self.db_path, self._loop)
+        self.store = SQLiteStore(self.db_path, self._loop, owner_only=self.owner_only)
         self._memory = MemoryCache(
             max_items=max_items_in_memory or None,
             on_evict=self._handle_eviction,
