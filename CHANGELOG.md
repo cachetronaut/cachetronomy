@@ -10,7 +10,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`.env` is no longer read implicitly.** `Cachetronaut()` used to load `.env` from the current working directory on every construction, so an unrelated project's `.env` could pick the database path. Environment variables (`CACHE_*`) are still read. Pass `env_file=` to load a file.
 
 ### Added
-- `owner_only=` (or `CACHE_OWNER_ONLY=true`) creates the database with mode `0600` and its new directory with mode `0700`, and tightens an existing database and its sidecar files.
+- `owner_only=` (or `CACHE_OWNER_ONLY=true`) creates the database with mode `0600` and its new directory with mode `0700`, and tightens an existing database and its sidecar files. It refuses symlinked sidecar files, sets POSIX mode bits only (ACLs are left alone), and raises `NotImplementedError` on Windows.
+
+### Fixed
+- The CLI no longer opens a database at import time to discover its commands. `cachetronomy --help` no longer creates `cachetronomy.db` in the working directory, and `--db-path` is the only database a command opens.
 
 ## [0.4.1]
 

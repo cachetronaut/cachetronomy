@@ -169,7 +169,7 @@ cache = Cachetronaut(env_file='config/cache.env')
 
 An explicit `db_path=` always wins over the environment and the env file.
 
-Pass `owner_only=True`, or set `CACHE_OWNER_ONLY=true`, to create the database with mode `0600` and its new directory with mode `0700`. The flag also tightens an existing database file and its `-wal`, `-shm` and `-journal` files. SQLite gives sidecar files it creates later the same mode as the database.
+Pass `owner_only=True`, or set `CACHE_OWNER_ONLY=true`, to create the database with mode `0600` and its new directory with mode `0700`. The flag also tightens an existing database file and its `-wal`, `-shm` and `-journal` files, and refuses to start if one of them is a symlink. SQLite gives sidecar files it creates later the same mode as the database. `owner_only` sets POSIX mode bits only: it does not remove access control lists, such as ACLs inherited from a parent directory on macOS, and it raises `NotImplementedError` on Windows.
 
 ```python
 cache = Cachetronaut(db_path='~/.cache/app/cache.db', owner_only=True)

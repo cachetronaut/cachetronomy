@@ -786,8 +786,23 @@ _SIDECAR_SUFFIXES = ('-wal', '-shm', '-journal')
 def _restrict_to_owner(db_path: str) -> None:
     if db_path == ':memory:' or db_path.startswith('file:'):
         return
-    descriptor = os.open(db_path, os.O_CREAT | os.O_RDWR, OWNER_ONLY_MODE)
-    os.close(descriptor)
-    for path in (db_path, *(db_path + suffix for suffix in _SIDECAR_SUFFIXES)):
-        if os.path.exists(path):
-            os.chmod(path, OWNER_ONLY_MODE)
+    if os.name != 'posix':
+        raise NotImplementedError('owner_only needs POSIX file modes')
+    _restrict_file(db_path, os.O_CREAT | os.O_RDWR)
+    for suffix in _SIDECAR_SUFFIXES:
+        sidecar = db_path + suffix
+        if os.path.lexists(sidecar):
+            _restrict_file(sidecar, os.O_RDONLY)
+
+
+def _restrict_file(path: str, flags: int) -> None:
+    try:
+        descriptor = os.open(path, flags | os.O_NOFOLLOW, OWNER_ONLY_MODE)
+    except OSError as error:
+        if os.path.islink(path):
+            raise PermissionError(f'owner_only refuses symlinked database file: {path}') from error
+        raise
+    try:
+        os.fchmod(descriptor, OWNER_ONLY_MODE)
+    finally:
+        os.close(descriptor)

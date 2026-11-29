@@ -114,3 +114,42 @@ def test_default_database_keeps_umask_permissions(tmp_path, clean_env):
         assert _mode(db) == 0o644
     finally:
         cache.shutdown()
+
+
+@posix_only
+def test_owner_only_refuses_a_symlinked_sidecar_and_leaves_its_target_alone(
+    tmp_path, clean_env
+):
+    target = tmp_path / 'unrelated.txt'
+    target.write_text('keep me')
+    os.chmod(target, 0o644)
+    db = tmp_path / 'cache.db'
+    os.symlink(target, tmp_path / 'cache.db-journal')
+
+    with pytest.raises(PermissionError):
+        ctr.Cachetronaut(db_path=str(db), owner_only=True)
+    assert _mode(target) == 0o644
+
+
+@posix_only
+def test_cli_does_not_open_the_environment_database_when_given_db_path(tmp_path):
+    import subprocess
+
+    shared = tmp_path / 'shared.db'
+    private = tmp_path / 'private.db'
+    env = {
+        **{name: value for name, value in os.environ.items() if not name.startswith('CACHE_')},
+        'CACHE_OWNER_ONLY': 'true',
+        'CACHE_DB_PATH': str(shared),
+    }
+    subprocess.run(
+        [sys.executable, '-m', 'cachetronomy', '--db-path', str(private), 'list-profiles'],
+        cwd=tmp_path,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+
+    assert private.exists()
+    assert _mode(private) == 0o600
+    assert not shared.exists()

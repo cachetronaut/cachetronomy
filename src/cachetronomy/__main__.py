@@ -638,7 +638,7 @@ def main():
     to_output(textwrap.dedent(welcome_message))
 
 # Create a temporary instance for introspection only (not used at runtime)
-_introspection_instance = Cachetronaut()
+_introspection_instance = Cachetronaut.__new__(Cachetronaut)
 auto_register_object(
     app,
     _introspection_instance,
