@@ -159,6 +159,22 @@ By default, the CLI uses `cachetronomy.db` in the current directory. Specify a d
 cachetronomy --db-path /path/to/cache.db list-profiles
 ```
 
+### Configuration and File Permissions
+
+`Cachetronaut` reads `CACHE_DB_PATH`, `CACHE_DEFAULT_PROFILE` and `CACHE_OWNER_ONLY` from the environment. It does not read a `.env` file unless you pass one:
+
+```python
+cache = Cachetronaut(env_file='config/cache.env')
+```
+
+An explicit `db_path=` always wins over the environment and the env file.
+
+Pass `owner_only=True`, or set `CACHE_OWNER_ONLY=true`, to create the database with mode `0600` and its new directory with mode `0700`. The flag also tightens an existing database file and its `-wal`, `-shm` and `-journal` files. SQLite gives sidecar files it creates later the same mode as the database.
+
+```python
+cache = Cachetronaut(db_path='~/.cache/app/cache.db', owner_only=True)
+```
+
 ### Note on CLI Limitations
 
 Some methods are not available via CLI due to type complexity:

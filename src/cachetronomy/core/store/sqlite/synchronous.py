@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import json
 import threading
@@ -38,8 +39,12 @@ class SQLiteStore:
             self, 
             db_path: str, 
             loop: asyncio.AbstractEventLoop | None = None,
+            *,
+            owner_only: bool = False,
     ):
         self.db_path = db_path
+        if owner_only:
+            _restrict_to_owner(db_path)
         self._conn = sqlite3.connect(
         self.db_path,
         check_same_thread=False,
@@ -772,3 +777,17 @@ class SQLiteStore:
                 return [custom_query.schema_type(**_clean_tags(row)) for row in rows]
             return [_clean_tags(row) for row in rows]
         return cursor.rowcount
+
+
+OWNER_ONLY_MODE = 0o600
+_SIDECAR_SUFFIXES = ('-wal', '-shm', '-journal')
+
+
+def _restrict_to_owner(db_path: str) -> None:
+    if db_path == ':memory:' or db_path.startswith('file:'):
+        return
+    descriptor = os.open(db_path, os.O_CREAT | os.O_RDWR, OWNER_ONLY_MODE)
+    os.close(descriptor)
+    for path in (db_path, *(db_path + suffix for suffix in _SIDECAR_SUFFIXES)):
+        if os.path.exists(path):
+            os.chmod(path, OWNER_ONLY_MODE)
