@@ -153,3 +153,37 @@ def test_cli_does_not_open_the_environment_database_when_given_db_path(tmp_path)
     assert private.exists()
     assert _mode(private) == 0o600
     assert not shared.exists()
+
+
+@posix_only
+def test_owner_only_does_not_release_another_connections_write_lock(tmp_path, clean_env):
+    import sqlite3
+    import subprocess
+
+    db = tmp_path / 'locked.db'
+    ctr.Cachetronaut(db_path=str(db)).shutdown()
+    holder = sqlite3.connect(db, isolation_level=None)
+    holder.execute('PRAGMA journal_mode = WAL')
+    holder.execute('BEGIN IMMEDIATE')
+    holder.execute("INSERT INTO cli_config VALUES ('probe', 'x', 'y')")
+    try:
+        try:
+            ctr.Cachetronaut(db_path=str(db), owner_only=True).shutdown()
+        except sqlite3.OperationalError:
+            pass
+        probe = subprocess.run(
+            [
+                sys.executable,
+                '-c',
+                'import sqlite3, sys; c = sqlite3.connect(sys.argv[1], timeout=0); '
+                'c.execute("BEGIN IMMEDIATE")',
+                str(db),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        assert probe.returncode != 0
+        assert 'locked' in probe.stderr
+    finally:
+        holder.execute('ROLLBACK')
+        holder.close()

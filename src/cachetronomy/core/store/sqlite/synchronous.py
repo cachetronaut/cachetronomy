@@ -788,21 +788,28 @@ def _restrict_to_owner(db_path: str) -> None:
         return
     if os.name != 'posix':
         raise NotImplementedError('owner_only needs POSIX file modes')
-    _restrict_file(db_path, os.O_CREAT | os.O_RDWR)
+    _create_private(db_path)
     for suffix in _SIDECAR_SUFFIXES:
         sidecar = db_path + suffix
         if os.path.lexists(sidecar):
-            _restrict_file(sidecar, os.O_RDONLY)
+            _narrow_existing(sidecar)
 
 
-def _restrict_file(path: str, flags: int) -> None:
+def _create_private(path: str) -> None:
     try:
-        descriptor = os.open(path, flags | os.O_NOFOLLOW, OWNER_ONLY_MODE)
-    except OSError as error:
-        if os.path.islink(path):
-            raise PermissionError(f'owner_only refuses symlinked database file: {path}') from error
-        raise
+        descriptor = os.open(
+            path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, OWNER_ONLY_MODE
+        )
+    except FileExistsError:
+        _narrow_existing(path)
+        return
     try:
         os.fchmod(descriptor, OWNER_ONLY_MODE)
     finally:
         os.close(descriptor)
+
+
+def _narrow_existing(path: str) -> None:
+    if os.path.islink(path):
+        raise PermissionError(f'owner_only refuses symlinked database file: {path}')
+    os.chmod(path, OWNER_ONLY_MODE)
