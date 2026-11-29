@@ -187,3 +187,15 @@ def test_owner_only_does_not_release_another_connections_write_lock(tmp_path, cl
     finally:
         holder.execute('ROLLBACK')
         holder.close()
+
+
+@posix_only
+def test_owner_only_leaves_a_directory_given_as_db_path_untouched(tmp_path, clean_env):
+    folder = tmp_path / 'folder'
+    folder.mkdir()
+    (folder / 'inside.txt').write_text('x')
+    os.chmod(folder, 0o755)
+
+    with pytest.raises(IsADirectoryError):
+        ctr.Cachetronaut(db_path=str(folder), owner_only=True)
+    assert _mode(folder) == 0o755

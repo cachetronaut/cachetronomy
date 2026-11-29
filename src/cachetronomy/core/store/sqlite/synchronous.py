@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import stat
 import json
 import threading
 
@@ -810,6 +811,9 @@ def _create_private(path: str) -> None:
 
 
 def _narrow_existing(path: str) -> None:
-    if os.path.islink(path):
+    mode = os.lstat(path).st_mode
+    if stat.S_ISLNK(mode):
         raise PermissionError(f'owner_only refuses symlinked database file: {path}')
+    if not stat.S_ISREG(mode):
+        raise IsADirectoryError(f'owner_only needs a regular database file: {path}')
     os.chmod(path, OWNER_ONLY_MODE)
