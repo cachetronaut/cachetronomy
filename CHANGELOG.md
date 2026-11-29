@@ -6,6 +6,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.5.0]
 
+### Security
+- Raised the `msgpack` floor to `>=1.2.3` (Unpacker reuse out-of-bounds read, and a memory leak when `strict_map_key` fails) and refreshed `uv.lock` to `msgpack` 1.2.4 and the transitive `anyio` 4.14.2 (TLS stream certificate name check, and a process-pool stderr hang).
+
 ### Changed
 - **`.env` is no longer read implicitly.** `Cachetronaut()` used to load `.env` from the current working directory on every construction, so an unrelated project's `.env` could pick the database path. Environment variables (`CACHE_*`) are still read. Pass `env_file=` to load a file.
 

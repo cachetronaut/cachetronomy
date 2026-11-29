@@ -105,7 +105,7 @@ Repository = "https://github.com/cachetronaut/cachetronomy"
 
 [project.optional-dependencies]
 fast = [
-  "msgpack>=1.1.0",
+  "msgpack>=1.2.3",
   "orjson>=3.11.6",
 ]
 lint = [
@@ -127,7 +127,7 @@ dev = [
     "typer>=0.16.0",
 ]
 fast = [
-    "msgpack>=1.1.0",
+    "msgpack>=1.2.3",
     "orjson>=3.11.6",
 ]
 lint = [
