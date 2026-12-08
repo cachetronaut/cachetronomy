@@ -1,0 +1,58 @@
+name: PyPI release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Run tests
+        run: uv run --locked --extra fast --extra dev python -m pytest -q
+      - name: Ruff
+        run: uv run --locked --extra lint ruff check src
+      - name: Build distribution
+        run: uv build
+      - name: Read release tag
+        id: release
+        run: echo "tag=v$(uv version --short)" >> "$GITHUB_OUTPUT"
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  tag:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the published commit
+        env:
+          RELEASE_TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          if git rev-parse --verify --quiet "refs/tags/${RELEASE_TAG}^{commit}"; then
+            test "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" = "$GITHUB_SHA"
+          else
+            git tag "$RELEASE_TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$RELEASE_TAG"
+          fi
